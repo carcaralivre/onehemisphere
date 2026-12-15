@@ -16,6 +16,7 @@
   --north-fill:#72bdf1; --north-ink:#0d5a9e; --south-fill:#ff91a5; --south-ink:#b81f47;
   --accent:#b97a00; --band:rgba(233,170,0,.26); --blend:multiply;
   --heat0:#fff1c9; --heat1:#fdd36a; --heat2:#f99a32; --heat3:#e25b1c; --heat4:#a8170f; --heat-ink:#5b2a12;
+  --plain-land:#d3cdc2; --share-n:#a3917c; --share-s:#e2b13f; --share-both:#5e4a2c;
   --display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
   --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
@@ -24,13 +25,15 @@
   --sea:#0a1119; --grid:#17222e;
   --north-fill:#1c5d95; --north-ink:#79c0f8; --south-fill:#a03150; --south-ink:#ff9db2;
   --accent:#ffc94a; --band:rgba(255,201,74,.20); --blend:screen;
-  --heat0:#3a2438; --heat1:#6e2c45; --heat2:#b3402f; --heat3:#ec7a22; --heat4:#ffd35a; --heat-ink:#f3d9b8;}}
+  --heat0:#3a2438; --heat1:#6e2c45; --heat2:#b3402f; --heat3:#ec7a22; --heat4:#ffd35a; --heat-ink:#f3d9b8;
+  --plain-land:#4a5560; --share-n:#8c7c69; --share-s:#d9a531; --share-both:#f0dcae;}}
 :root[data-theme="dark"]{color-scheme:dark;
   --bg:#0d151e; --surface:#15202b; --ink:#e7edf3; --muted:#94a5b4; --line:#2a3947;
   --sea:#0a1119; --grid:#17222e;
   --north-fill:#1c5d95; --north-ink:#79c0f8; --south-fill:#a03150; --south-ink:#ff9db2;
   --accent:#ffc94a; --band:rgba(255,201,74,.20); --blend:screen;
-  --heat0:#3a2438; --heat1:#6e2c45; --heat2:#b3402f; --heat3:#ec7a22; --heat4:#ffd35a; --heat-ink:#f3d9b8;}
+  --heat0:#3a2438; --heat1:#6e2c45; --heat2:#b3402f; --heat3:#ec7a22; --heat4:#ffd35a; --heat-ink:#f3d9b8;
+  --plain-land:#4a5560; --share-n:#8c7c69; --share-s:#d9a531; --share-both:#f0dcae;}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--body);font-variant-numeric:tabular-nums}
 main{max-width:1180px;margin:0 auto;padding:24px 16px 40px;display:flex;flex-direction:column;gap:16px}
@@ -65,12 +68,33 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
 .tol{display:inline-flex;align-items:center;gap:8px;color:var(--muted)}
 .tol output{color:var(--ink);font-weight:600;min-width:3.2em}
 .tol input{accent-color:var(--accent);width:130px}
+.views{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.views span{color:var(--muted);margin-right:4px}
+.views button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 13px;cursor:pointer;font-weight:500;color:var(--muted)}
+.views button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.sunctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.sunctl[hidden]{display:none}
+.sunctl label{display:inline-flex;align-items:center;gap:8px}
+.sunctl input[type=range]{accent-color:var(--accent);width:180px}
+.sunctl output{color:var(--ink);font-weight:600;min-width:5.6em}
+.sunctl button{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:5px 11px;cursor:pointer;font-weight:500}
+.sunctl .season{color:var(--ink)}
 .search{margin-left:auto;flex:1 1 200px;max-width:280px}
 .search input{width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 @media (max-width:640px){.search{margin-left:0;max-width:none;flex-basis:100%}}
 </style>
+<div class="views" role="group" aria-label="View" id="views">
+  <span>View</span>
+  <button type="button" data-v="heat">Heat</button>
+  <button type="button" data-v="terrain">Terrain</button>
+  <button type="button" data-v="koppen">Climate zones</button>
+  <button type="button" data-v="temp">Temperature</button>
+  <button type="button" data-v="night">Lights at night</button>
+  <button type="button" data-v="sun">Day &amp; night</button>
+  <button type="button" data-v="land">Land share</button>
+  <button type="button" data-v="over">Overlaid</button>
+</div>
 <div class="controls">
-  <div class="seg" role="group" aria-label="View"><span>View</span><div><button type="button" id="v-heat" aria-pressed="true">Heat</button><button type="button" id="v-terrain" aria-pressed="false">Terrain</button><button type="button" id="v-over" aria-pressed="false">Overlaid</button></div></div>
   <button class="layer" id="layer-n" type="button" aria-pressed="true"><span class="mk n"></span>North</button>
   <button class="layer" id="layer-s" type="button" aria-pressed="true"><span class="mk s"></span>South</button>
   <div class="seg" role="group" aria-label="Hemisphere drawn the right way up"><span>Right side up</span><div><button type="button" id="up-s" aria-pressed="true">South</button><button type="button" id="up-n" aria-pressed="false">North</button></div></div>
@@ -90,7 +114,11 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
 .hint{margin:-6px 0 0;color:var(--muted);font-size:13px}
 .legend{position:absolute;left:38px;bottom:10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px 5px;font-size:11.5px;color:var(--muted);pointer-events:none;display:none}
 .legend.on{display:block}
-.legend .bar{width:170px;height:9px;border-radius:5px;background:linear-gradient(90deg,var(--heat4),var(--heat3) 25%,var(--heat2) 50%,var(--heat1) 73%,var(--heat0));margin-bottom:3px}
+.legend .bar{width:190px;height:9px;border-radius:5px;margin-bottom:3px}
+.legend .bar.heat{background:linear-gradient(90deg,var(--heat4),var(--heat3) 25%,var(--heat2) 50%,var(--heat1) 73%,var(--heat0))}
+.legend .ln{display:inline-block;width:18px;border-top:2px solid var(--ink);vertical-align:middle;margin:0 4px 0 6px}
+.legend .ln.d{border-top-style:dashed}
+.legend .ln:first-child{margin-left:0}
 .legend .ends{display:flex;justify-content:space-between;gap:10px}
 .legend b{color:var(--ink);font-weight:600;display:block;margin-bottom:4px}
 .legend .sw{display:flex;align-items:center;gap:3px 5px;white-space:nowrap}
@@ -98,6 +126,13 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
 .legend .sw i:first-child{margin-left:0}
 .legend .src{margin-top:3px;font-size:10.5px}
 </style>
+<div class="sunctl" id="sunctl" hidden>
+  <label>Date <input id="doy" type="range" min="1" max="365" step="1"> <output id="doy-out"></output></label>
+  <label>Time (UTC) <input id="hr" type="range" min="0" max="24" step="0.25"> <output id="hr-out"></output></label>
+  <button type="button" id="play" aria-pressed="false">Play the year</button>
+  <button type="button" id="now">Now</button>
+  <span class="season" id="season"></span>
+</div>
 <div class="map" id="map">
   <canvas id="cv" tabindex="0" role="img" aria-label="Map with the Northern and Southern hemispheres overlaid and cities marked. Use the search box or the lists below to pick a city."></canvas>
   <div class="zoom">
@@ -106,8 +141,7 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
     <button type="button" id="zfit" class="fit" aria-label="Show the whole map">fit</button>
   </div>
   <div class="tip" id="tip"></div>
-  <div class="legend on" id="legend" aria-hidden="true"><b>Distance from the equator</b><div class="bar"></div><div class="ends"><span>0° equator</span><span>45°</span><span>90° pole</span></div></div>
-  <div class="legend" id="legend-t" aria-hidden="true"><b>Land surface, both hemispheres merged</b><div class="sw"><i style="background:#2f5a24"></i>forest<i style="background:#8a8a4a"></i>grass, scrub<i style="background:#d2b48a"></i>desert<i style="background:#eef1f4"></i>ice<i style="background:#0b1d4a"></i>ocean</div><div class="src">Imagery: NASA Blue Marble</div></div>
+  <div class="legend" id="legend" aria-hidden="true"></div>
 </div>
 <p class="hint">Click a city, or any point on the map, to compare its latitude. Drag to move. To zoom, use the buttons, pinch, or Ctrl + scroll.</p>
 
@@ -115,6 +149,9 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 18px 14px;display:flex;flex-direction:column;gap:14px}
 .panel h2{font:700 24px/1.15 var(--display);margin:0;text-wrap:balance}
 .panel .where{margin:2px 0 0;color:var(--muted)}
+.panel .extra{color:var(--ink)}
+.panel .extra:empty{display:none}
+.kp{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 4px 0 6px;vertical-align:baseline}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px}
 @media (max-width:700px){.cols{grid-template-columns:1fr}.col .nm small{display:block;margin-left:0}.col .df{min-width:7.5em}}
 .col{min-width:0}
@@ -135,6 +172,7 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
   <div>
     <h2 id="sel-title"></h2>
     <p class="where" id="sel-where"></p>
+    <p class="where extra" id="sel-extra"></p>
   </div>
   <div class="cols">
     <div class="col n"><h3><span class="mk n"></span>Northern Hemisphere <span class="count" id="count-n"></span></h3><ul id="list-n"></ul></div>
@@ -201,31 +239,87 @@ let cw=0,ch=0,s=1,tx=0,ty=0,minS=1,dpr=1;
 let T={};
 const show={n:true,s:true};
 let tol=2;
-let view='heat'; // 'heat': one surface coloured by distance from the equator; 'terrain': satellite imagery merged; 'over': two inks
+let view='heat';
 let merged=true;
+const CLIM={"pal":{"Af":"#0d5b26","Am":"#21773a","As":"#4a9a4f","Aw":"#4a9a4f","BWh":"#e9b96a","BWk":"#f1d9a2","BSh":"#d69a4a","BSk":"#e3c27f","Csa":"#e2c33b","Csb":"#d7cd73","Csc":"#e6e0a8","Cwa":"#b5c93a","Cwb":"#a3bf6d","Cwc":"#c7d9a2","Cfa":"#86b83f","Cfb":"#7ea86a","Cfc":"#a9c6a0","Dsa":"#8c5a7a","Dsb":"#a77596","Dsc":"#bf98b2","Dsd":"#d6bccd","Dwa":"#6e4a8a","Dwb":"#8a68a6","Dwc":"#a88cc0","Dwd":"#c6b2d8","Dfa":"#5c3f7e","Dfb":"#7a5a9c","Dfc":"#9c84ba","Dfd":"#beaed6","ET":"#aab0b5","EF":"#eceff1"},"city":{"New York":["Cfa",11.3],"Los Angeles":["Csb",16.5],"Chicago":["Dfa",9.1],"Houston":["Cfa",20.1],"Miami":["Am",24.9],"San Francisco":["Csb",13.2],"Seattle":["Csb",6.8],"Washington":["Cfa",11.8],"Denver":["BSk",6.2],"Boston":["Cfa",8.5],"Atlanta":["Cfa",16.0],"Dallas":["Cfa",18.1],"Phoenix":["BWh",15.9],"New Orleans":["Cfa",20.1],"Orlando":["Cfa",23.1],"Las Vegas":["BWh",12.2],"Anchorage":["Dsc",-4.9],"Honolulu":["As",22.3],"Toronto":["Dfb",6.3],"Montreal":["Dfb",3.1],"Vancouver":["Cfb",4.7],"Calgary":["Dfc",2.0],"Mexico City":["Cwb",16.6],"Guadalajara":["Cwa",18.4],"Monterrey":["BSh",18.4],"Cancún":["Aw",26.2],"Havana":["Aw",26.0],"San Juan":["Af",25.3],"Santo Domingo":["Am",25.6],"Guatemala City":["Cwb",24.0],"San José":["Am",25.6],"Panama City":["Am",26.3],"Caracas":["Aw",25.2],"Bogotá":["Cfb",20.1],"Medellín":["Af",21.1],"Georgetown":["Af",25.5],"Paramaribo":["Af",26.2],"Cayenne":["Af",26.4],"Boa Vista":["Aw",27.1],"Macapá":["Am",26.7],"Reykjavik":["Cfc",3.2],"Nuuk":["ET",-6.6],"Longyearbyen":["ET",-8.5],"London":["Cfb",10.1],"Edinburgh":["Cfb",7.9],"Dublin":["Cfb",9.5],"Paris":["Cfb",10.8],"Madrid":["BSk",11.2],"Barcelona":["Csa",15.3],"Lisbon":["Csa",15.9],"Porto":["Csb",13.9],"Rome":["Csa",14.8],"Milan":["Cfa",8.0],"Berlin":["Cfb",8.1],"Munich":["Cfb",5.6],"Amsterdam":["Cfb",10.2],"Brussels":["Cfb",10.1],"Zurich":["Cfb",5.8],"Vienna":["Cfb",6.9],"Prague":["Cfb",7.2],"Warsaw":["Cfb",7.3],"Budapest":["Cfb",8.9],"Bucharest":["Cfa",9.4],"Athens":["Csa",17.6],"Copenhagen":["Cfb",7.1],"Oslo":["Cfb",1.6],"Tromsø":["Dfc",0.9],"Stockholm":["Cfb",4.9],"Helsinki":["Dfb",2.7],"Moscow":["Dfb",3.9],"Saint Petersburg":["Dfb",2.8],"Murmansk":["Dfc",-3.5],"Novosibirsk":["Dfb",-0.1],"Vladivostok":["Dwb",3.6],"Yakutsk":["Dfd",-11.0],"Kyiv":["Dfb",8.1],"Istanbul":["Csa",14.2],"Ankara":["Csa",9.1],"Cairo":["BWh",19.5],"Casablanca":["BSh",15.8],"Marrakech":["BSh",16.5],"Algiers":["Csa",17.1],"Tunis":["Csa",17.7],"Tripoli":["BSh",19.0],"Dakar":["BSh",24.1],"Bamako":["Aw",26.6],"Lagos":["Aw",26.8],"Abuja":["Aw",24.7],"Accra":["Aw",26.4],"Khartoum":["BWh",27.5],"Addis Ababa":["Cwb",18.0],"Mogadishu":["BSh",26.4],"Kampala":["Af",21.8],"Jerusalem":["Csa",17.6],"Beirut":["Csa",18.0],"Baghdad":["BWh",18.7],"Tehran":["BSk",12.2],"Riyadh":["BWh",21.3],"Mecca":["BWh",26.2],"Dubai":["BWh",26.4],"Doha":["BWh",24.0],"Muscat":["BWh",26.3],"Kabul":["BSk",5.4],"Karachi":["BWh",22.8],"Lahore":["BSh",19.8],"New Delhi":["BSh",21.7],"Mumbai":["Am",25.3],"Bangalore":["Aw",26.7],"Chennai":["Aw",27.7],"Kolkata":["Aw",23.1],"Dhaka":["Aw",23.6],"Kathmandu":["Cwa",11.7],"Colombo":["Af",27.4],"Tashkent":["Csa",8.1],"Almaty":["Cfa",1.8],"Ulaanbaatar":["BSk",-4.4],"Beijing":["BSk",7.7],"Shanghai":["Cfa",15.8],"Guangzhou":["Cfa",21.6],"Hong Kong":["Cwa",23.7],"Chengdu":["Cwa",9.7],"Harbin":["Dwa",1.1],"Lhasa":["BSk",-4.1],"Taipei":["Cfa",23.1],"Seoul":["Cwa",9.8],"Tokyo":["Cfa",14.0],"Osaka":["Cfa",13.6],"Sapporo":["Dfb",7.2],"Hanoi":["Cwa",22.4],"Ho Chi Minh City":["Aw",27.4],"Bangkok":["Aw",27.0],"Yangon":["Am",26.3],"Kuala Lumpur":["Af",26.6],"Singapore":["Af",28.5],"Manila":["Am",27.6],"São Paulo":["Cfa",19.6],"Rio de Janeiro":["Aw",21.2],"Brasília":["Aw",22.4],"Salvador":["Af",24.0],"Recife":["Am",24.9],"Fortaleza":["As",26.3],"Teresina":["Aw",26.6],"Manaus":["Af",27.9],"Belém":["Af",27.0],"Belo Horizonte":["Aw",19.2],"Curitiba":["Cfb",18.6],"Porto Alegre":["Cfa",17.8],"Florianópolis":["Cfa",18.9],"Goiânia":["Aw",22.5],"Cuiabá":["Aw",24.1],"Campo Grande":["Aw",22.6],"Natal":["As",25.8],"São Luís":["As",26.9],"Porto Velho":["Am",26.8],"Rio Branco":["Aw",24.8],"Vitória":["Aw",22.3],"Foz do Iguaçu":["Cfa",20.4],"Buenos Aires":["Cfa",16.8],"Córdoba":["Cwa",18.0],"Mendoza":["BWh",12.7],"Bariloche":["Csb",7.1],"Ushuaia":["ET",5.6],"Montevideo":["Cfa",17.5],"Asunción":["Cfa",21.1],"Santiago":["BSk",13.6],"Punta Arenas":["Cfc",5.4],"Antofagasta":["BWk",15.3],"Easter Island":["Cfa",20.9],"La Paz":["ET",9.8],"Santa Cruz de la Sierra":["Aw",19.5],"Lima":["BWh",21.3],"Cusco":["Cwb",9.6],"Quito":["Cfb",21.1],"Guayaquil":["Aw",22.5],"Johannesburg":["Cwb",15.3],"Cape Town":["Csb",15.5],"Durban":["Cfa",18.8],"Maputo":["Aw",20.9],"Windhoek":["BSh",18.7],"Gaborone":["BSh",18.0],"Harare":["Cwa",20.4],"Lusaka":["Cwa",21.1],"Luanda":["BSh",25.8],"Kinshasa":["Aw",25.1],"Lubumbashi":["Cwa",20.7],"Nairobi":["Cfb",21.3],"Dar es Salaam":["Aw",25.7],"Antananarivo":["Cwb",21.0],"Port Louis":["Am",24.4],"Jakarta":["Af",28.0],"Surabaya":["Aw",28.2],"Denpasar":["Am",27.7],"Dili":["Aw",27.9],"Port Moresby":["Am",26.3],"Darwin":["Aw",27.7],"Cairns":["Aw",23.8],"Brisbane":["Cfa",19.9],"Sydney":["Cfa",17.5],"Melbourne":["Cfb",13.7],"Adelaide":["Csb",15.2],"Perth":["Csa",17.4],"Alice Springs":["BWh",20.1],"Hobart":["Cfb",12.3],"Auckland":["Cfb",15.9],"Wellington":["Cfb",12.8],"Christchurch":["Cfb",11.4],"Dunedin":["Cfb",9.9],"Suva":["Af",25.0],"Nouméa":["Aw",22.8],"Papeete":["Af",26.0],"McMurdo Station":["EF",-23.9]}};
+const KNAME={Af:'Tropical rainforest',Am:'Tropical monsoon',Aw:'Tropical savanna',As:'Tropical savanna, dry summer',
+  BWh:'Hot desert',BWk:'Cold desert',BSh:'Hot semi-arid steppe',BSk:'Cold semi-arid steppe',
+  Csa:'Hot-summer Mediterranean',Csb:'Warm-summer Mediterranean',Csc:'Cold-summer Mediterranean',
+  Cwa:'Humid subtropical, dry winter',Cwb:'Subtropical highland',Cwc:'Cold subtropical highland',
+  Cfa:'Humid subtropical',Cfb:'Oceanic',Cfc:'Subpolar oceanic',ET:'Tundra',EF:'Ice cap'};
+const kName=k=>KNAME[k]||(k[0]==='D'?({a:'Hot-summer continental',b:'Warm-summer continental',c:'Subarctic',d:'Extremely cold subarctic'}[k[2]]+({s:', dry summer',w:', dry winter',f:''}[k[1]])):k);
+const cityClim=c=>CLIM.city[c.name]||[null,null];
 
-// Terrain: NASA Blue Marble (equirectangular). Both halves are folded into one hemisphere picture in path space
-// (y=0 pole, y=H equator): land from either hemisphere is kept, overlapping land and the oceans are averaged.
-const earth=new Image(); let earthOk=false, terr=null, terrKey='';
-earth.onload=()=>{earthOk=true;terrKey='';draw();};
-earth.src='img/earth.jpg';
-function terrain(){
-  const key=show.n+','+show.s; if(terr&&terrKey===key)return terr;
-  const w=earth.naturalWidth, h=earth.naturalHeight/2, k=w/W;
+// Imagery folded into one hemisphere picture in path space (y=0 pole, y=H equator).
+// blend: oceans and shared land averaged; stripe: shared land drawn in alternating stripes; lighten: brightest wins.
+const IMG={terrain:['img/earth.jpg','blend'],night:['img/night.jpg','lighten'],koppen:['img/koppen.png','stripe'],temp:['img/temperature.png','stripe']};
+const imgs={}, comp={};
+for(const k in IMG){const im=new Image();im.onload=()=>{imgs[k]=im;delete comp[k];draw();};im.src=IMG[k][0];}
+function composite(k){
+  const im=imgs[k]; if(!im)return null;
+  const key=show.n+','+show.s; if(comp[k]&&comp[k].key===key)return comp[k].c;
+  const mode=IMG[k][1], w=im.naturalWidth, h=im.naturalHeight/2, sc=w/W;
   const mk=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
   const half=(north)=>{const c=mk(),x=c.getContext('2d');
-    if(north)x.drawImage(earth,0,0,w,h,0,0,w,h);
-    else{x.translate(0,h);x.scale(1,-1);x.drawImage(earth,0,h,w,h,0,0,w,h);}
+    if(north)x.drawImage(im,0,0,w,h,0,0,w,h);
+    else{x.translate(0,h);x.scale(1,-1);x.drawImage(im,0,h,w,h,0,0,w,h);}
     return c;};
-  const masked=(img,keep,drop)=>{const c=mk(),x=c.getContext('2d');x.drawImage(img,0,0);x.setTransform(k,0,0,k,0,0);
-    x.globalCompositeOperation='destination-in';x.fill(keep,'evenodd');
-    x.globalCompositeOperation='destination-out';x.fill(drop,'evenodd');return c;};
+  const masked=(src,keep,drop,stripes)=>{const c=mk(),x=c.getContext('2d');x.drawImage(src,0,0);x.setTransform(sc,0,0,sc,0,0);
+    x.globalCompositeOperation='destination-in';for(const p of keep)x.fill(p,'evenodd');
+    x.globalCompositeOperation='destination-out';for(const p of drop)x.fill(p,'evenodd');
+    if(stripes){x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='destination-in';x.drawImage(stripes,0,0);}
+    return c;};
   const N=half(true), S=half(false), out=mk(), o=out.getContext('2d');
   if(show.n&&show.s){
-    o.drawImage(S,0,0);o.globalAlpha=.5;o.drawImage(N,0,0);o.globalAlpha=1; // oceans and shared land: average
-    o.drawImage(masked(N,pathN,pathS),0,0);o.drawImage(masked(S,pathS,pathN),0,0);
+    if(mode==='lighten'){o.drawImage(N,0,0);o.globalCompositeOperation='lighten';o.drawImage(S,0,0);}
+    else{
+      o.drawImage(S,0,0);o.globalAlpha=.5;o.drawImage(N,0,0);o.globalAlpha=1;
+      o.drawImage(masked(N,[pathN],[pathS]),0,0);o.drawImage(masked(S,[pathS],[pathN]),0,0);
+      if(mode==='stripe'){
+        const st=mk(),x=st.getContext('2d'),p=Math.max(4,Math.round(w/240));x.strokeStyle='#000';x.lineWidth=p/2;x.beginPath();
+        for(let i=-h;i<w;i+=p){x.moveTo(i,h);x.lineTo(i+h,0);}x.stroke();
+        o.drawImage(masked(S,[pathN,pathS],[]),0,0);o.drawImage(masked(N,[pathN,pathS],[],st),0,0);
+      }
+    }
   }else if(show.n)o.drawImage(N,0,0);else if(show.s)o.drawImage(S,0,0);
-  terr=out;terrKey=key;return out;
+  comp[k]={key,c:out};return out;
+}
+
+// Land share: fraction of each 1° band (by distance from the equator) that is land, per hemisphere.
+const SHARE={n:new Float32Array(90),s:new Float32Array(90)};
+(function(){
+  const pw=1440,ph=360,c=document.createElement('canvas');c.width=pw;c.height=ph;const x=c.getContext('2d',{willReadFrequently:true});
+  for(const [h,path] of [['n',pathN],['s',pathS]]){
+    x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,pw,ph);x.setTransform(pw/W,0,0,ph/H,0,0);x.fillStyle='#000';x.fill(path,'evenodd');
+    const d=x.getImageData(0,0,pw,ph).data;
+    for(let r=0;r<ph;r++){let n=0;for(let i=r*pw*4+3,e=(r+1)*pw*4;i<e;i+=4)if(d[i]>127)n++;const band=Math.min(89,Math.floor(90-(r+.5)/4));SHARE[h][band]+=n/pw/4;}
+  }
+})();
+
+// Sun: simple solar geometry (no equation of time), enough to place the day/night line.
+const today=new Date();
+let doy=Math.round((Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate())-Date.UTC(today.getUTCFullYear(),0,0))/864e5);
+let hr=Math.round((today.getUTCHours()+today.getUTCMinutes()/60)*4)/4;
+const RAD=Math.PI/180;
+const decl=()=>-23.44*Math.cos(2*Math.PI*(doy+10)/365);
+const subLon=()=>{let l=(12-hr)*15;return ((l+180)%360+360)%360-180;};
+function dayLen(lat){const t=-Math.tan(lat*RAD)*Math.tan(decl()*RAD);if(t<=-1)return 24;if(t>=1)return 0;return 24*Math.acos(t)/Math.PI;}
+const fmtH=v=>{let h=Math.floor(v),m=Math.round((v-h)*60);if(m===60){h++;m=0;}return h+' h '+String(m).padStart(2,'0')+' min';};
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDoy=d=>{const t=new Date(Date.UTC(2025,0,d));return t.getUTCDate()+' '+MONTHS[t.getUTCMonth()];};
+let nightC=null,nightKey='';
+function nightLayer(){
+  const key=doy+','+hr+','+show.n+','+show.s; if(nightC&&nightKey===key)return nightC;
+  if(!nightC){nightC=document.createElement('canvas');nightC.width=360;nightC.height=90;}
+  const x=nightC.getContext('2d'),im=x.createImageData(360,90),d=im.data,dl=decl()*RAD,sl=subLon();
+  const sd=Math.sin(dl),cd=Math.cos(dl);
+  for(let r=0;r<90;r++){const la=(90-(r+.5))*RAD,sp=Math.sin(la),cp=Math.cos(la);
+    for(let c=0;c<360;c++){const ch_=Math.cos(((c-180+.5)-sl)*RAD);let a=0;
+      const shade=(sinAlt)=>{const alt=Math.asin(sinAlt)/RAD;return alt>=0?0:alt<=-6?1:-alt/6;};
+      if(show.n)a+=.4*shade(sp*sd+cp*cd*ch_);
+      if(show.s)a+=.4*shade(-sp*sd+cp*cd*ch_);
+      const i=(r*360+c)*4;d[i]=8;d[i+1]=12;d[i+2]=30;d[i+3]=Math.round(a*255);}}
+  x.putImageData(im,0,0);nightKey=key;return nightC;
 }
 let sel={city:CITIES.find(c=>c.name==='São Paulo'),lat:0};
 sel.lat=sel.city.alat;
@@ -235,7 +329,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function readTheme(){
   const cs=getComputedStyle(document.documentElement), g=n=>cs.getPropertyValue(n).trim();
-  T={sea:g('--sea'),grid:g('--grid'),ink:g('--ink'),muted:g('--muted'),nF:g('--north-fill'),nI:g('--north-ink'),sF:g('--south-fill'),sI:g('--south-ink'),accent:g('--accent'),band:g('--band'),heat:[0,1,2,3,4].map(i=>g('--heat'+i)),heatInk:g('--heat-ink'),blend:g('--blend')||'multiply',body:g('--body')};
+  T={sea:g('--sea'),grid:g('--grid'),ink:g('--ink'),muted:g('--muted'),nF:g('--north-fill'),nI:g('--north-ink'),sF:g('--south-fill'),sI:g('--south-ink'),accent:g('--accent'),band:g('--band'),heat:[0,1,2,3,4].map(i=>g('--heat'+i)),heatInk:g('--heat-ink'),plain:g('--plain-land'),shN:g('--share-n'),shS:g('--share-s'),shB:g('--share-both'),surface:g('--surface'),line:g('--line'),blend:g('--blend')||'multiply',body:g('--body')};
 }
 
 function clampView(){
@@ -294,8 +388,19 @@ function draw(){
   ctx.save();
   if(southUp)ctx.setTransform(dpr*s,0,0,-dpr*s,dpr*tx,dpr*(ty+H*s));else ctx.setTransform(dpr*s,0,0,dpr*s,dpr*tx,dpr*ty);
   ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
-  if(view==='terrain'){
-    if(earthOk&&(show.n||show.s)){ctx.imageSmoothingEnabled=true;ctx.drawImage(terrain(),0,0,W,H);}
+  const stroke=(col,a)=>{ctx.lineWidth=.7/s;ctx.lineJoin='round';ctx.globalAlpha=a;ctx.strokeStyle=col;if(show.n)ctx.stroke(pathN);if(show.s)ctx.stroke(pathS);ctx.globalAlpha=1;};
+  if(IMG[view]){
+    if(view==='night'){ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);}
+    const c=(show.n||show.s)?composite(view):null;
+    if(c){ctx.imageSmoothingEnabled=true;if(view==='night')ctx.filter='brightness(1.4) contrast(1.15)';ctx.drawImage(c,0,0,W,H);ctx.filter='none';}
+    if(view==='koppen'||view==='temp')stroke(T.ink,.35);
+  }else if(view==='sun'){
+    ctx.fillStyle=T.plain;if(show.n)ctx.fill(pathN,'evenodd');if(show.s)ctx.fill(pathS,'evenodd');
+    ctx.imageSmoothingEnabled=true;ctx.drawImage(nightLayer(),0,0,W,H);
+  }else if(view==='land'){
+    if(show.n){ctx.fillStyle=T.shN;ctx.fill(pathN,'evenodd');}
+    if(show.s){ctx.fillStyle=T.shS;ctx.fill(pathS,'evenodd');}
+    if(show.n&&show.s){ctx.save();ctx.clip(pathN,'evenodd');ctx.fillStyle=T.shB;ctx.fill(pathS,'evenodd');ctx.restore();}
   }else if(merged){
     // path space: y=0 is the pole, y=H the equator
     const g=ctx.createLinearGradient(0,0,0,H), st=[0,.27,.5,.75,1];
@@ -315,6 +420,8 @@ function draw(){
   }
   ctx.restore();
 
+  if(view==='sun')drawSun(sx,sy);
+
   // tropics and polar circles
   ctx.save();ctx.setLineDash([5,5]);ctx.strokeStyle=T.muted;ctx.globalAlpha=.55;ctx.lineWidth=1;ctx.beginPath();
   for(const la of [23.44,66.56]){const y=Math.round(sy(la))+.5;ctx.moveTo(0,y);ctx.lineTo(cw,y);}
@@ -328,7 +435,8 @@ function draw(){
   // latitude labels
   const fSmall='500 11px '+T.body;
   ctx.font=fSmall;ctx.textBaseline='middle';ctx.lineJoin='round';
-  const halo=(t,x,y,col,a)=>{ctx.globalAlpha=1;ctx.strokeStyle=view==='terrain'&&col==='#ffffff'?'#0b1622':T.sea;ctx.lineWidth=3;ctx.strokeText(t,x,y);ctx.globalAlpha=a;ctx.fillStyle=col;ctx.fillText(t,x,y);ctx.globalAlpha=1;};
+  const dark=view==='terrain'||view==='night';
+  const halo=(t,x,y,col,a)=>{ctx.globalAlpha=1;ctx.strokeStyle=dark&&col==='#ffffff'?'#0b1622':T.sea;ctx.lineWidth=3;ctx.strokeText(t,x,y);ctx.globalAlpha=a;ctx.fillStyle=col;ctx.fillText(t,x,y);ctx.globalAlpha=1;};
   const placed=[];
   const hit=(r)=>{for(const p of placed){if(r[0]<p[2]&&r[2]>p[0]&&r[1]<p[3]&&r[3]>p[1])return true;}return false;};
   ctx.textAlign='left';
@@ -336,6 +444,10 @@ function draw(){
   ctx.textAlign='right';
   for(const [la,t] of [[23.44,'Tropics 23.4°'],[66.56,'Polar circles 66.6°']]){const y=sy(la)-8;if(y<8||y>ch-4)continue;halo(t,cw-52,y,T.muted,1);placed.push([cw-52-textW(fSmall,t)-4,y-8,cw-48,y+8]);}
   placed.push([cw-54,0,cw,134]); // zoom buttons
+  if(view==='land'){const b=drawShare(sy);placed.push(b.slice(0,4));
+    const yl=southUp?Math.max(12,b[1]+12):Math.min(ch-12,b[3]-12), yk=southUp?yl+14:yl-14;
+    ctx.font='600 11px '+T.body;ctx.textAlign='right';halo('North',b[4]-4,yl,T.ink,1);ctx.textAlign='left';halo('South',b[4]+4,yl,T.ink,1);
+    ctx.font=fSmall;ctx.textAlign='center';halo('100%',b[4]-b[5],yk,T.muted,1);halo('0',b[4],yk,T.muted,1);halo('100%',b[4]+b[5],yk,T.muted,1);}
   {const t=fmt(sel.lat)+'°', y=sy(sel.lat)-9; if(y>10){ctx.font='600 12px '+T.body;ctx.textAlign='left';halo(t,34,y,T.accent,1);placed.push([30,y-8,34+textW('600 12px '+T.body,t)+4,y+8]);}}
 
   // cities
@@ -344,8 +456,8 @@ function draw(){
   const drawDot=(c,strong)=>{
     const r=(c.rank===1?3.6:c.rank===2?3.1:2.7)+(strong?1.2:0);
     ctx.globalAlpha=strong?1:.5;
-    marker(c,c.px,c.py,r);ctx.fillStyle=view==='terrain'?'#ffffff':merged?T.ink:c.hemi==='n'?T.nI:T.sI;ctx.fill();
-    ctx.globalAlpha=strong?1:.7;ctx.lineWidth=1;ctx.strokeStyle=view==='terrain'?'#0b1622':T.sea;ctx.stroke();ctx.globalAlpha=1;
+    marker(c,c.px,c.py,r);ctx.fillStyle=dark?'#ffffff':merged?T.ink:c.hemi==='n'?T.nI:T.sI;ctx.fill();
+    ctx.globalAlpha=strong?1:.7;ctx.lineWidth=1;ctx.strokeStyle=dark?'#0b1622':T.sea;ctx.stroke();ctx.globalAlpha=1;
   };
   for(const c of vis)if(!matchSet.has(c)&&c!==sel.city)drawDot(c,false);
   for(const c of vis)if(matchSet.has(c))drawDot(c,true);
@@ -362,7 +474,7 @@ function draw(){
       const r=[x-3,y-1,x+w+3,y+h+1];
       if(!force&&(r[0]<0||r[2]>cw||r[1]<0||r[3]>ch||hit(r)))continue;
       ctx.font=font;ctx.textAlign='left';ctx.textBaseline='middle';
-      halo(c.name,x,y+h/2,view==='terrain'?'#ffffff':merged?T.ink:c.hemi==='n'?T.nI:T.sI,strong?1:.72);
+      halo(c.name,x,y+h/2,dark?'#ffffff':merged?T.ink:c.hemi==='n'?T.nI:T.sI,strong?1:.72);
       placed.push(r);return;
     }
   };
@@ -372,11 +484,68 @@ function draw(){
   for(const c of BY_RANK){if(c.rank>maxRank)break;if(c===sel.city||matchSet.has(c)||!vis.includes(c))continue;label(c,false,false);}
 }
 
+function drawSun(sx,sy){
+  const dl=decl(), sl=subLon(), td=Math.tan((Math.abs(dl)<.05?.05:dl)*RAD);
+  ctx.save();ctx.strokeStyle=T.ink;ctx.lineWidth=1.6;ctx.globalAlpha=.8;
+  for(const h of ['n','s']){
+    if(!show[h])continue;
+    ctx.setLineDash(h==='n'?[]:[6,4]);ctx.beginPath();let pen=false;
+    for(let lo=-180;lo<=180;lo+=.5){
+      const la=Math.atan(-Math.cos((lo-sl)*RAD)/td)/RAD, inH=h==='n'?la>=0:la<=0;
+      if(!inH){pen=false;continue;}
+      const x=sx(lo),y=sy(Math.abs(la));if(pen)ctx.lineTo(x,y);else{ctx.moveTo(x,y);pen=true;}
+    }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);ctx.globalAlpha=1;
+  const x=sx(sl),y=sy(Math.abs(dl));
+  ctx.fillStyle=T.accent;ctx.strokeStyle=T.sea;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,7,0,6.2832);ctx.fill();ctx.stroke();
+  ctx.strokeStyle=T.accent;ctx.lineWidth=1.5;ctx.beginPath();
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.moveTo(x+Math.cos(a)*10,y+Math.sin(a)*10);ctx.lineTo(x+Math.cos(a)*14,y+Math.sin(a)*14);}
+  ctx.stroke();ctx.restore();
+}
+function drawShare(sy){
+  // mirrored profile: North's share of land to the left of the axis, South's to the right
+  const half=70, xc=cw-60-half-4, top=sy(90), bot=sy(0), y0=Math.max(0,Math.min(top,bot)), y1=Math.min(ch,Math.max(top,bot));
+  ctx.save();ctx.fillStyle=T.surface;ctx.fillRect(xc-half-8,y0,2*half+16,y1-y0);
+  ctx.strokeStyle=T.line;ctx.lineWidth=1;ctx.beginPath();
+  for(const f of [-1,-.5,.5,1]){const x=Math.round(xc+f*half)+.5;ctx.moveTo(x,y0);ctx.lineTo(x,y1);}ctx.stroke();
+  const area=(h,dir,col)=>{ctx.beginPath();ctx.moveTo(xc,sy(0));
+    for(let b=0;b<90;b++){const x=xc+dir*SHARE[h][b]*half;ctx.lineTo(x,sy(b));ctx.lineTo(x,sy(b+1));}
+    ctx.lineTo(xc,sy(90));ctx.closePath();ctx.fillStyle=col;ctx.fill();};
+  if(show.n)area('n',-1,T.shN);
+  if(show.s)area('s',1,T.shS);
+  ctx.strokeStyle=T.ink;ctx.globalAlpha=.6;ctx.beginPath();ctx.moveTo(Math.round(xc)+.5,y0);ctx.lineTo(Math.round(xc)+.5,y1);ctx.stroke();ctx.globalAlpha=1;
+  ctx.restore();
+  return [xc-half-8,y0,xc+half+8,y1,xc,half];
+}
+
 function compute(){
   matches=CITIES.filter(c=>c!==sel.city&&Math.abs(c.alat-sel.lat)<=tol+1e-9).sort((a,b)=>Math.abs(a.alat-sel.lat)-Math.abs(b.alat-sel.lat));
   matchSet=new Set(matches);
 }
+function cityExtra(c){
+  const [k,t]=cityClim(c);
+  if(view==='koppen'&&k)return ' · '+k+' '+kName(k);
+  if(view==='temp'&&t!=null)return ' · '+fmt(t)+' °C';
+  if(view==='sun')return ' · daylight '+fmtH(dayLen(c.lat));
+  return '';
+}
+function renderExtra(){
+  const c=sel.city, L=sel.lat, el=$('sel-extra'); el.textContent='';
+  if(view==='sun'){
+    el.textContent=fmtDoy(doy)+': daylight at '+fmt(L)+'° North is '+fmtH(dayLen(L))+', at '+fmt(L)+'° South '+fmtH(dayLen(-L))+'.';
+  }else if(view==='land'){
+    const b=Math.min(89,Math.floor(L));
+    el.textContent='Land between '+b+'° and '+(b+1)+'°: '+Math.round(SHARE.n[b]*100)+'% in the North, '+Math.round(SHARE.s[b]*100)+'% in the South.';
+  }else if(c&&view==='koppen'){
+    const k=cityClim(c)[0];if(k){const sw=document.createElement('span');sw.className='kp';sw.style.background=CLIM.pal[k];el.append('Climate:',sw,k+', '+kName(k));}
+  }else if(c&&view==='temp'){
+    const t=cityClim(c)[1];if(t!=null)el.textContent='Annual mean temperature (model): '+fmt(t)+' °C';
+  }
+}
 function renderPanel(){
+  renderExtra();
   const c=sel.city, L=sel.lat;
   $('sel-title').textContent=c?c.name+', '+c.country:'Latitude '+fmt(L)+'°';
   $('sel-where').textContent=c?fmt(L)+'° '+(c.hemi==='n'?'North':'South')+' · '+fmtKm(L*KM)+' km from the equator':fmtKm(L*KM)+' km from the equator, north or south';
@@ -387,7 +556,7 @@ function renderPanel(){
     if(!items.length){const li=document.createElement('li'),p=document.createElement('p');p.className='none';p.textContent='No listed city within ±'+fmt(tol)+'° of this latitude.';li.appendChild(p);ul.appendChild(li);continue;}
     for(const m of items){
       const li=document.createElement('li'),b=document.createElement('button');b.type='button';
-      const nm=document.createElement('span');nm.className='nm';nm.textContent=m.name;const sm=document.createElement('small');sm.textContent=m.country;nm.appendChild(sm);
+      const nm=document.createElement('span');nm.className='nm';nm.textContent=m.name;const sm=document.createElement('small');sm.textContent=m.country+cityExtra(m);nm.appendChild(sm);
       const lt=document.createElement('span');lt.className='lt';lt.textContent=fmt(m.alat)+'° '+(h==='n'?'N':'S');
       const d=m.alat-L, df=document.createElement('span');df.className='df';df.textContent=(d>=0?'+':'−')+fmt(Math.abs(d))+'° · '+fmtKm(Math.abs(d)*KM)+' km';
       b.append(nm,lt,df);b.addEventListener('click',()=>select(m,true));
@@ -413,7 +582,7 @@ cv.addEventListener('pointermove',e=>{
   if(!ptrs.has(e.pointerId)){ // hover only
     if(e.pointerType==='mouse'){const c=cityAt(p.x,p.y,10);if(c!==hover){hover=c;draw();}
       cv.classList.toggle('over',!!c);
-      if(c){tip.textContent=c.name+', '+c.country+' · '+fmt(c.alat)+'° '+(c.hemi==='n'?'N':'S');tip.style.display='block';tip.style.left=Math.min(cw-70,Math.max(70,c.wx*s+tx))+'px';tip.style.top=Math.max(34,c.wy*s+ty)+'px';}else tip.style.display='none';}
+      if(c){tip.textContent=c.name+', '+c.country+' · '+fmt(c.alat)+'° '+(c.hemi==='n'?'N':'S')+cityExtra(c);tip.style.display='block';tip.style.left=Math.min(cw-70,Math.max(70,c.wx*s+tx))+'px';tip.style.top=Math.max(34,c.wy*s+ty)+'px';}else tip.style.display='none';}
     return;
   }
   const prev=ptrs.get(e.pointerId);
@@ -455,19 +624,41 @@ $('zout').addEventListener('click',()=>zoomAt(cw/2,ch/2,s/1.6));
 $('zfit').addEventListener('click',()=>{s=minS;clampView();draw();});
 
 for(const h of ['n','s'])$('layer-'+h).addEventListener('click',e=>{show[h]=!show[h];e.currentTarget.setAttribute('aria-pressed',String(show[h]));draw();});
+const VINTRO={"heat": " Both hemispheres are merged into one surface, coloured from hot at the equator to cool at the pole.", "terrain": " Both hemispheres are merged into one satellite picture, so you can compare deserts, forests and ice at the same latitude.", "koppen": " Land is coloured by Köppen climate zone, so you can see where the same latitude gives a different climate.", "temp": " Colours show the yearly average air temperature from a climate model, over land and sea.", "night": " Lights at night show where people live at each latitude.", "sun": " Pick a date and time to see where it is day or night, and how long the day is at each latitude in each hemisphere.", "land": " Colours show whose land is where; the bars compare how much of each latitude band is land.", "over": ""};
 const INTRO={s:'The Northern Hemisphere is flipped onto the Southern: equator at the top, South Pole at the bottom.',n:'The Southern Hemisphere is flipped onto the Northern: equator at the bottom, North Pole at the top.'};
 function setUp(v){
   if(v!==southUp){cancelAnimationFrame(anim);southUp=v;for(const c of CITIES)c.wy=yOf(c.lat);ty=ch-H*s-ty;clampView();}
   $('up-s').setAttribute('aria-pressed',String(southUp));$('up-n').setAttribute('aria-pressed',String(!southUp));
-  $('intro').textContent=(southUp?INTRO.s:INTRO.n)+(view==='heat'?' Both hemispheres are merged into one surface, coloured from hot at the equator to cool at the pole.':view==='terrain'?' Both hemispheres are merged into one satellite picture, so you can compare deserts, forests and ice at the same latitude.':'')+' Cities at the same height on the map are the same distance from the equator.';
+  $('intro').textContent=(southUp?INTRO.s:INTRO.n)+(VINTRO[view]||'')+' Cities at the same height on the map are the same distance from the equator.';
   draw();
 }
+const LEGEND={"heat": "<b>Distance from the equator</b><div class=\"bar heat\"></div><div class=\"ends\"><span>0° equator</span><span>45°</span><span>90° pole</span></div>", "terrain": "<b>Land surface, both hemispheres merged</b><div class=\"sw\"><i style=\"background:#2f5a24\"></i>forest<i style=\"background:#8a8a4a\"></i>grass, scrub<i style=\"background:#d2b48a\"></i>desert<i style=\"background:#eef1f4\"></i>ice<i style=\"background:#0b1d4a\"></i>ocean</div><div class=\"src\">Imagery: NASA Blue Marble</div>", "koppen": "<b>Köppen climate zones</b><div class=\"sw\"><i style=\"background:#21773a\"></i>tropical<i style=\"background:#e3b56a\"></i>dry<i style=\"background:#a3c050\"></i>temperate<i style=\"background:#8a68a6\"></i>continental<i style=\"background:#aab0b5\"></i>polar</div><div class=\"src\">Stripes: both hemispheres have land there. Data: Kottek et al. 2006, Rubel et al. 2017 (1986–2010)</div>", "temp": "<b>Annual mean air temperature</b><div class=\"bar\" id=\"tbar\"></div><div class=\"ends\"><span>−40 °C</span><span>0</span><span>16</span><span>31 °C</span></div><div class=\"src\">Simulated, not measured: Met Office HadGEM2 model, pre-industrial climate.<br>Stripes: both hemispheres have land there.</div>", "night": "<b>Lights at night</b><div class=\"src\" style=\"font-size:11.5px;margin:0\">City lights from both hemispheres; where they overlap, the brighter one shows.</div><div class=\"src\">Imagery: NASA Earth at Night</div>", "sun": "<b>Day and night</b><div class=\"sw\"><span class=\"ln\"></span>day/night line, North<span class=\"ln d\"></span>South</div><div class=\"src\">Light shading: night in one hemisphere. Darker: night in both.</div>", "land": "<b>Land at each latitude</b><div class=\"sw\"><i style=\"background:var(--share-n)\"></i>North only<i style=\"background:var(--share-s)\"></i>South only<i style=\"background:var(--share-both)\"></i>both</div><div class=\"src\">Chart on the right: share of each 1° band that is land, North to the left, South to the right.</div>", "over": ""};
+const TSTOPS=[[-40,'#2a1b3d'],[-25,'#4f3f86'],[-10,'#7d8fbf'],[0,'#c9dbd4'],[8,'#e9e6a8'],[16,'#f4c85a'],[22,'#ee8f35'],[27,'#cc4a24'],[31,'#7e1d1d']];
 function setView(v){
   view=v;merged=v!=='over';
-  for(const k of ['heat','terrain','over'])$('v-'+k).setAttribute('aria-pressed',String(k===v));
-  $('legend').classList.toggle('on',v==='heat');$('legend-t').classList.toggle('on',v==='terrain');setUp(southUp);
+  for(const b of $('views').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.v===v));
+  const lg=$('legend');lg.innerHTML=LEGEND[v]||'';lg.classList.toggle('on',!!LEGEND[v]);
+  if(v==='temp')$('tbar').style.background='linear-gradient(90deg,'+TSTOPS.map(([t,c])=>c+' '+((t+40)/71*100).toFixed(1)+'%').join(',')+')';
+  $('sunctl').hidden=v!=='sun'; if(v!=='sun')stopPlay();
+  syncSun();renderPanel();setUp(southUp);
 }
-for(const k of ['heat','terrain','over'])$('v-'+k).addEventListener('click',()=>setView(k));
+for(const b of $('views').querySelectorAll('button'))b.addEventListener('click',()=>setView(b.dataset.v));
+function syncSun(){
+  $('doy').value=doy;$('hr').value=hr;$('doy-out').textContent=fmtDoy(doy);
+  $('hr-out').textContent=String(Math.floor(hr)%24).padStart(2,'0')+':'+String(Math.round((hr%1)*60)).padStart(2,'0');
+  const d=decl();
+  $('season').textContent=Math.abs(d)<2?'Near an equinox: day and night are about equal everywhere.':d>0?'Summer in the North, winter in the South.':'Summer in the South, winter in the North.';
+}
+let playing=0;
+function stopPlay(){cancelAnimationFrame(playing);playing=0;$('play').setAttribute('aria-pressed','false');$('play').textContent='Play the year';}
+$('play').addEventListener('click',()=>{
+  if(playing)return stopPlay();
+  $('play').setAttribute('aria-pressed','true');$('play').textContent='Pause';
+  let last=0;const step=t=>{if(t-last>40){last=t;doy=doy%365+1;syncSun();renderExtra();draw();}playing=requestAnimationFrame(step);};playing=requestAnimationFrame(step);
+});
+$('now').addEventListener('click',()=>{const n=new Date();doy=Math.round((Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate())-Date.UTC(n.getUTCFullYear(),0,0))/864e5);hr=Math.round((n.getUTCHours()+n.getUTCMinutes()/60)*4)/4;syncSun();renderPanel();draw();});
+$('doy').addEventListener('input',e=>{doy=+e.target.value;syncSun();renderPanel();draw();});
+$('hr').addEventListener('input',e=>{hr=+e.target.value;syncSun();renderPanel();draw();});
 $('up-s').addEventListener('click',()=>setUp(true));$('up-n').addEventListener('click',()=>setUp(false));
 $('tol').addEventListener('input',e=>{tol=parseFloat(e.target.value)||2;$('tol-out').textContent='±'+fmt(tol)+'°';compute();renderPanel();draw();});
 
@@ -483,7 +674,7 @@ $('q').addEventListener('input',e=>search(e.target.value,false));
 $('q').addEventListener('change',e=>search(e.target.value,true));
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search(e.target.value,true);}});
 
-readTheme();compute();renderPanel();setView('heat');
+readTheme();compute();renderPanel();setView('heat');syncSun();
 new ResizeObserver(resize).observe(map);resize();
 const retheme=()=>{readTheme();draw();};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme);
