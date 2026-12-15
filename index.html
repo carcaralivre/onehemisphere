@@ -70,7 +70,7 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
 @media (max-width:640px){.search{margin-left:0;max-width:none;flex-basis:100%}}
 </style>
 <div class="controls">
-  <div class="seg" role="group" aria-label="View"><span>View</span><div><button type="button" id="v-merge" aria-pressed="true">Merged</button><button type="button" id="v-over" aria-pressed="false">Overlaid</button></div></div>
+  <div class="seg" role="group" aria-label="View"><span>View</span><div><button type="button" id="v-heat" aria-pressed="true">Heat</button><button type="button" id="v-terrain" aria-pressed="false">Terrain</button><button type="button" id="v-over" aria-pressed="false">Overlaid</button></div></div>
   <button class="layer" id="layer-n" type="button" aria-pressed="true"><span class="mk n"></span>North</button>
   <button class="layer" id="layer-s" type="button" aria-pressed="true"><span class="mk s"></span>South</button>
   <div class="seg" role="group" aria-label="Hemisphere drawn the right way up"><span>Right side up</span><div><button type="button" id="up-s" aria-pressed="true">South</button><button type="button" id="up-n" aria-pressed="false">North</button></div></div>
@@ -93,6 +93,10 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
 .legend .bar{width:170px;height:9px;border-radius:5px;background:linear-gradient(90deg,var(--heat4),var(--heat3) 25%,var(--heat2) 50%,var(--heat1) 73%,var(--heat0));margin-bottom:3px}
 .legend .ends{display:flex;justify-content:space-between;gap:10px}
 .legend b{color:var(--ink);font-weight:600;display:block;margin-bottom:4px}
+.legend .sw{display:flex;align-items:center;gap:3px 5px;white-space:nowrap}
+.legend .sw i{display:inline-block;width:10px;height:10px;border-radius:2px;border:1px solid var(--line);margin-left:4px}
+.legend .sw i:first-child{margin-left:0}
+.legend .src{margin-top:3px;font-size:10.5px}
 </style>
 <div class="map" id="map">
   <canvas id="cv" tabindex="0" role="img" aria-label="Map with the Northern and Southern hemispheres overlaid and cities marked. Use the search box or the lists below to pick a city."></canvas>
@@ -103,6 +107,7 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
   </div>
   <div class="tip" id="tip"></div>
   <div class="legend on" id="legend" aria-hidden="true"><b>Distance from the equator</b><div class="bar"></div><div class="ends"><span>0° equator</span><span>45°</span><span>90° pole</span></div></div>
+  <div class="legend" id="legend-t" aria-hidden="true"><b>Land surface, both hemispheres merged</b><div class="sw"><i style="background:#2f5a24"></i>forest<i style="background:#8a8a4a"></i>grass, scrub<i style="background:#d2b48a"></i>desert<i style="background:#eef1f4"></i>ice<i style="background:#0b1d4a"></i>ocean</div><div class="src">Imagery: NASA Blue Marble</div></div>
 </div>
 <p class="hint">Click a city, or any point on the map, to compare its latitude. Drag to move. To zoom, use the buttons, pinch, or Ctrl + scroll.</p>
 
@@ -196,7 +201,32 @@ let cw=0,ch=0,s=1,tx=0,ty=0,minS=1,dpr=1;
 let T={};
 const show={n:true,s:true};
 let tol=2;
-let merged=true; // one surface, coloured by distance from the equator
+let view='heat'; // 'heat': one surface coloured by distance from the equator; 'terrain': satellite imagery merged; 'over': two inks
+let merged=true;
+
+// Terrain: NASA Blue Marble (equirectangular). Both halves are folded into one hemisphere picture in path space
+// (y=0 pole, y=H equator): land from either hemisphere is kept, overlapping land and the oceans are averaged.
+const earth=new Image(); let earthOk=false, terr=null, terrKey='';
+earth.onload=()=>{earthOk=true;terrKey='';draw();};
+earth.src='img/earth.jpg';
+function terrain(){
+  const key=show.n+','+show.s; if(terr&&terrKey===key)return terr;
+  const w=earth.naturalWidth, h=earth.naturalHeight/2, k=w/W;
+  const mk=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+  const half=(north)=>{const c=mk(),x=c.getContext('2d');
+    if(north)x.drawImage(earth,0,0,w,h,0,0,w,h);
+    else{x.translate(0,h);x.scale(1,-1);x.drawImage(earth,0,h,w,h,0,0,w,h);}
+    return c;};
+  const masked=(img,keep,drop)=>{const c=mk(),x=c.getContext('2d');x.drawImage(img,0,0);x.setTransform(k,0,0,k,0,0);
+    x.globalCompositeOperation='destination-in';x.fill(keep,'evenodd');
+    x.globalCompositeOperation='destination-out';x.fill(drop,'evenodd');return c;};
+  const N=half(true), S=half(false), out=mk(), o=out.getContext('2d');
+  if(show.n&&show.s){
+    o.drawImage(S,0,0);o.globalAlpha=.5;o.drawImage(N,0,0);o.globalAlpha=1; // oceans and shared land: average
+    o.drawImage(masked(N,pathN,pathS),0,0);o.drawImage(masked(S,pathS,pathN),0,0);
+  }else if(show.n)o.drawImage(N,0,0);else if(show.s)o.drawImage(S,0,0);
+  terr=out;terrKey=key;return out;
+}
 let sel={city:CITIES.find(c=>c.name==='São Paulo'),lat:0};
 sel.lat=sel.city.alat;
 let matches=[], matchSet=new Set();
@@ -264,7 +294,9 @@ function draw(){
   ctx.save();
   if(southUp)ctx.setTransform(dpr*s,0,0,-dpr*s,dpr*tx,dpr*(ty+H*s));else ctx.setTransform(dpr*s,0,0,dpr*s,dpr*tx,dpr*ty);
   ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
-  if(merged){
+  if(view==='terrain'){
+    if(earthOk&&(show.n||show.s)){ctx.imageSmoothingEnabled=true;ctx.drawImage(terrain(),0,0,W,H);}
+  }else if(merged){
     // path space: y=0 is the pole, y=H the equator
     const g=ctx.createLinearGradient(0,0,0,H), st=[0,.27,.5,.75,1];
     for(let i=0;i<5;i++)g.addColorStop(st[i],T.heat[i]);
@@ -296,7 +328,7 @@ function draw(){
   // latitude labels
   const fSmall='500 11px '+T.body;
   ctx.font=fSmall;ctx.textBaseline='middle';ctx.lineJoin='round';
-  const halo=(t,x,y,col,a)=>{ctx.globalAlpha=1;ctx.strokeStyle=T.sea;ctx.lineWidth=3;ctx.strokeText(t,x,y);ctx.globalAlpha=a;ctx.fillStyle=col;ctx.fillText(t,x,y);ctx.globalAlpha=1;};
+  const halo=(t,x,y,col,a)=>{ctx.globalAlpha=1;ctx.strokeStyle=view==='terrain'&&col==='#ffffff'?'#0b1622':T.sea;ctx.lineWidth=3;ctx.strokeText(t,x,y);ctx.globalAlpha=a;ctx.fillStyle=col;ctx.fillText(t,x,y);ctx.globalAlpha=1;};
   const placed=[];
   const hit=(r)=>{for(const p of placed){if(r[0]<p[2]&&r[2]>p[0]&&r[1]<p[3]&&r[3]>p[1])return true;}return false;};
   ctx.textAlign='left';
@@ -312,8 +344,8 @@ function draw(){
   const drawDot=(c,strong)=>{
     const r=(c.rank===1?3.6:c.rank===2?3.1:2.7)+(strong?1.2:0);
     ctx.globalAlpha=strong?1:.5;
-    marker(c,c.px,c.py,r);ctx.fillStyle=merged?T.ink:c.hemi==='n'?T.nI:T.sI;ctx.fill();
-    ctx.globalAlpha=strong?1:.7;ctx.lineWidth=1;ctx.strokeStyle=T.sea;ctx.stroke();ctx.globalAlpha=1;
+    marker(c,c.px,c.py,r);ctx.fillStyle=view==='terrain'?'#ffffff':merged?T.ink:c.hemi==='n'?T.nI:T.sI;ctx.fill();
+    ctx.globalAlpha=strong?1:.7;ctx.lineWidth=1;ctx.strokeStyle=view==='terrain'?'#0b1622':T.sea;ctx.stroke();ctx.globalAlpha=1;
   };
   for(const c of vis)if(!matchSet.has(c)&&c!==sel.city)drawDot(c,false);
   for(const c of vis)if(matchSet.has(c))drawDot(c,true);
@@ -330,7 +362,7 @@ function draw(){
       const r=[x-3,y-1,x+w+3,y+h+1];
       if(!force&&(r[0]<0||r[2]>cw||r[1]<0||r[3]>ch||hit(r)))continue;
       ctx.font=font;ctx.textAlign='left';ctx.textBaseline='middle';
-      halo(c.name,x,y+h/2,merged?T.ink:c.hemi==='n'?T.nI:T.sI,strong?1:.72);
+      halo(c.name,x,y+h/2,view==='terrain'?'#ffffff':merged?T.ink:c.hemi==='n'?T.nI:T.sI,strong?1:.72);
       placed.push(r);return;
     }
   };
@@ -427,14 +459,15 @@ const INTRO={s:'The Northern Hemisphere is flipped onto the Southern: equator at
 function setUp(v){
   if(v!==southUp){cancelAnimationFrame(anim);southUp=v;for(const c of CITIES)c.wy=yOf(c.lat);ty=ch-H*s-ty;clampView();}
   $('up-s').setAttribute('aria-pressed',String(southUp));$('up-n').setAttribute('aria-pressed',String(!southUp));
-  $('intro').textContent=(southUp?INTRO.s:INTRO.n)+(merged?' Both hemispheres are merged into one surface, coloured from hot at the equator to cool at the pole.':'')+' Cities at the same height on the map are the same distance from the equator.';
+  $('intro').textContent=(southUp?INTRO.s:INTRO.n)+(view==='heat'?' Both hemispheres are merged into one surface, coloured from hot at the equator to cool at the pole.':view==='terrain'?' Both hemispheres are merged into one satellite picture, so you can compare deserts, forests and ice at the same latitude.':'')+' Cities at the same height on the map are the same distance from the equator.';
   draw();
 }
-function setView(m){
-  merged=m;$('v-merge').setAttribute('aria-pressed',String(m));$('v-over').setAttribute('aria-pressed',String(!m));
-  $('legend').classList.toggle('on',m);setUp(southUp);
+function setView(v){
+  view=v;merged=v!=='over';
+  for(const k of ['heat','terrain','over'])$('v-'+k).setAttribute('aria-pressed',String(k===v));
+  $('legend').classList.toggle('on',v==='heat');$('legend-t').classList.toggle('on',v==='terrain');setUp(southUp);
 }
-$('v-merge').addEventListener('click',()=>setView(true));$('v-over').addEventListener('click',()=>setView(false));
+for(const k of ['heat','terrain','over'])$('v-'+k).addEventListener('click',()=>setView(k));
 $('up-s').addEventListener('click',()=>setUp(true));$('up-n').addEventListener('click',()=>setUp(false));
 $('tol').addEventListener('input',e=>{tol=parseFloat(e.target.value)||2;$('tol-out').textContent='±'+fmt(tol)+'°';compute();renderPanel();draw();});
 
@@ -450,7 +483,7 @@ $('q').addEventListener('input',e=>search(e.target.value,false));
 $('q').addEventListener('change',e=>search(e.target.value,true));
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search(e.target.value,true);}});
 
-readTheme();compute();renderPanel();setView(true);
+readTheme();compute();renderPanel();setView('heat');
 new ResizeObserver(resize).observe(map);resize();
 const retheme=()=>{readTheme();draw();};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme);
