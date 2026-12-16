@@ -16,7 +16,7 @@
   --north-fill:#72bdf1; --north-ink:#0d5a9e; --south-fill:#ff91a5; --south-ink:#b81f47;
   --accent:#b97a00; --band:rgba(233,170,0,.26); --blend:multiply;
   --heat0:#fff1c9; --heat1:#fdd36a; --heat2:#f99a32; --heat3:#e25b1c; --heat4:#a8170f; --heat-ink:#5b2a12;
-  --plain-land:#d3cdc2; --share-n:#a3917c; --share-s:#e2b13f; --share-both:#5e4a2c;
+  --plain-land:#d3cdc2;
   --display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
   --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
@@ -26,14 +26,14 @@
   --north-fill:#1c5d95; --north-ink:#79c0f8; --south-fill:#a03150; --south-ink:#ff9db2;
   --accent:#ffc94a; --band:rgba(255,201,74,.20); --blend:screen;
   --heat0:#3a2438; --heat1:#6e2c45; --heat2:#b3402f; --heat3:#ec7a22; --heat4:#ffd35a; --heat-ink:#f3d9b8;
-  --plain-land:#4a5560; --share-n:#8c7c69; --share-s:#d9a531; --share-both:#f0dcae;}}
+  --plain-land:#4a5560;}}
 :root[data-theme="dark"]{color-scheme:dark;
   --bg:#0d151e; --surface:#15202b; --ink:#e7edf3; --muted:#94a5b4; --line:#2a3947;
   --sea:#0a1119; --grid:#17222e;
   --north-fill:#1c5d95; --north-ink:#79c0f8; --south-fill:#a03150; --south-ink:#ff9db2;
   --accent:#ffc94a; --band:rgba(255,201,74,.20); --blend:screen;
   --heat0:#3a2438; --heat1:#6e2c45; --heat2:#b3402f; --heat3:#ec7a22; --heat4:#ffd35a; --heat-ink:#f3d9b8;
-  --plain-land:#4a5560; --share-n:#8c7c69; --share-s:#d9a531; --share-both:#f0dcae;}
+  --plain-land:#4a5560;}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--body);font-variant-numeric:tabular-nums}
 main{max-width:1180px;margin:0 auto;padding:24px 16px 40px;display:flex;flex-direction:column;gap:16px}
@@ -91,7 +91,6 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
   <button type="button" data-v="temp">Temperature</button>
   <button type="button" data-v="night">Lights at night</button>
   <button type="button" data-v="sun">Day &amp; night</button>
-  <button type="button" data-v="land">Land share</button>
   <button type="button" data-v="over">Overlaid</button>
 </div>
 <div class="controls">
@@ -126,13 +125,6 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
 .legend .sw i:first-child{margin-left:0}
 .legend .src{margin-top:3px;font-size:10.5px}
 </style>
-<div class="sunctl" id="sunctl" hidden>
-  <label>Date <input id="doy" type="range" min="1" max="365" step="1"> <output id="doy-out"></output></label>
-  <label>Time (UTC) <input id="hr" type="range" min="0" max="24" step="0.25"> <output id="hr-out"></output></label>
-  <button type="button" id="play" aria-pressed="false">Play the year</button>
-  <button type="button" id="now">Now</button>
-  <span class="season" id="season"></span>
-</div>
 <div class="map" id="map">
   <canvas id="cv" tabindex="0" role="img" aria-label="Map with the Northern and Southern hemispheres overlaid and cities marked. Use the search box or the lists below to pick a city."></canvas>
   <div class="zoom">
@@ -142,6 +134,13 @@ header p{margin:0;max-width:65ch;color:var(--muted)}
   </div>
   <div class="tip" id="tip"></div>
   <div class="legend" id="legend" aria-hidden="true"></div>
+</div>
+<div class="sunctl" id="sunctl" hidden>
+  <label>Date <input id="doy" type="range" min="1" max="365" step="1"> <output id="doy-out"></output></label>
+  <label>Time (UTC) <input id="hr" type="range" min="0" max="24" step="0.25"> <output id="hr-out"></output></label>
+  <button type="button" id="play" aria-pressed="false">Play the year</button>
+  <button type="button" id="now">Now</button>
+  <span class="season" id="season"></span>
 </div>
 <p class="hint">Click a city, or any point on the map, to compare its latitude. Drag to move. To zoom, use the buttons, pinch, or Ctrl + scroll.</p>
 
@@ -235,7 +234,7 @@ try{
 
 const $=id=>document.getElementById(id);
 const map=$('map'), cv=$('cv'), ctx=cv.getContext('2d'), tip=$('tip');
-let cw=0,ch=0,mw=0,s=1,tx=0,ty=0,minS=1,dpr=1;
+let cw=0,ch=0,s=1,tx=0,ty=0,minS=1,dpr=1;
 let T={};
 const show={n:true,s:true};
 let tol=2;
@@ -285,17 +284,6 @@ function composite(k){
   comp[k]={key,c:out};return out;
 }
 
-// Land share: fraction of each 1° band (by distance from the equator) that is land, per hemisphere.
-const SHARE={n:new Float32Array(90),s:new Float32Array(90)};
-(function(){
-  const pw=1440,ph=360,c=document.createElement('canvas');c.width=pw;c.height=ph;const x=c.getContext('2d',{willReadFrequently:true});
-  for(const [h,path] of [['n',pathN],['s',pathS]]){
-    x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,pw,ph);x.setTransform(pw/W,0,0,ph/H,0,0);x.fillStyle='#000';x.fill(path,'evenodd');
-    const d=x.getImageData(0,0,pw,ph).data;
-    for(let r=0;r<ph;r++){let n=0;for(let i=r*pw*4+3,e=(r+1)*pw*4;i<e;i+=4)if(d[i]>127)n++;const band=Math.min(89,Math.floor(90-(r+.5)/4));SHARE[h][band]+=n/pw/4;}
-  }
-})();
-
 // Sun: simple solar geometry (no equation of time), enough to place the day/night line.
 const today=new Date();
 let doy=Math.round((Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate())-Date.UTC(today.getUTCFullYear(),0,0))/864e5);
@@ -329,28 +317,25 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function readTheme(){
   const cs=getComputedStyle(document.documentElement), g=n=>cs.getPropertyValue(n).trim();
-  T={sea:g('--sea'),grid:g('--grid'),ink:g('--ink'),muted:g('--muted'),nF:g('--north-fill'),nI:g('--north-ink'),sF:g('--south-fill'),sI:g('--south-ink'),accent:g('--accent'),band:g('--band'),heat:[0,1,2,3,4].map(i=>g('--heat'+i)),heatInk:g('--heat-ink'),plain:g('--plain-land'),shN:g('--share-n'),shS:g('--share-s'),shB:g('--share-both'),surface:g('--surface'),line:g('--line'),blend:g('--blend')||'multiply',body:g('--body')};
+  T={sea:g('--sea'),grid:g('--grid'),ink:g('--ink'),muted:g('--muted'),nF:g('--north-fill'),nI:g('--north-ink'),sF:g('--south-fill'),sI:g('--south-ink'),accent:g('--accent'),band:g('--band'),heat:[0,1,2,3,4].map(i=>g('--heat'+i)),heatInk:g('--heat-ink'),plain:g('--plain-land'),surface:g('--surface'),line:g('--line'),blend:g('--blend')||'multiply',body:g('--body')};
 }
 
 function clampView(){
   s=Math.min(Math.max(s,minS),minS*14);
   const ww=W*s, hh=H*s;
-  tx=ww<=mw?(mw-ww)/2:Math.min(0,Math.max(mw-ww,tx));
+  tx=ww<=cw?(cw-ww)/2:Math.min(0,Math.max(cw-ww,tx));
   ty=hh<=ch?(ch-hh)/2:Math.min(0,Math.max(ch-hh,ty));
   cv.style.touchAction=s>minS*1.02?'none':'pan-y';
 }
-// Land share puts its chart in a column of its own; the map gets the remaining width (mw), so nothing is hidden under the chart.
-const shareHalf=w=>w>=1000?70:w>=640?50:28;
-const shareW=w=>view==='land'?2*shareHalf(w)+92:0;
 function resize(){
   const w=map.clientWidth; if(!w)return;
-  const nmw=w-shareW(w), h=Math.round(Math.min(560,Math.max(view==='land'&&w>=640?200:300,nmw/(W/H))));
-  const z=cw?s/minS:1, cx=cw?(mw/2-tx)/s:sel.city.wx, cy=cw?(ch/2-ty)/s:H/2;
+  const h=Math.round(Math.min(560,Math.max(300,w/(W/H))));
+  const z=cw?s/minS:1, cx=cw?(cw/2-tx)/s:sel.city.wx, cy=cw?(ch/2-ty)/s:H/2;
   map.style.height=h+'px';
-  cw=w; ch=h; mw=nmw; dpr=window.devicePixelRatio||1;
+  cw=w; ch=h; dpr=window.devicePixelRatio||1;
   cv.width=Math.round(cw*dpr); cv.height=Math.round(ch*dpr);
-  minS=Math.max(mw/W,ch/H); s=minS*z;
-  tx=mw/2-cx*s; ty=ch/2-cy*s; clampView(); draw();
+  minS=Math.max(cw/W,ch/H); s=minS*z;
+  tx=cw/2-cx*s; ty=ch/2-cy*s; clampView(); draw();
 }
 function zoomAt(px,py,ns){
   ns=Math.min(Math.max(ns,minS),minS*14);
@@ -358,7 +343,7 @@ function zoomAt(px,py,ns){
 }
 let anim=0;
 function centerOn(c){
-  const ttx=mw/2-c.wx*s, tty=ch/2-c.wy*s;
+  const ttx=cw/2-c.wx*s, tty=ch/2-c.wy*s;
   const a={tx,ty}; let b; {const otx=tx,oty=ty; tx=ttx;ty=tty;clampView();b={tx,ty};tx=otx;ty=oty;}
   cancelAnimationFrame(anim);
   if(reduce||(Math.abs(a.tx-b.tx)<1&&Math.abs(a.ty-b.ty)<1)){tx=b.tx;ty=b.ty;draw();return;}
@@ -380,7 +365,6 @@ function draw(){
   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
   ctx.fillStyle=T.sea;ctx.fillRect(0,0,cw,ch);
   const sy=lat=>yOf(lat)*s+ty, sx=lon=>xOf(lon)*s+tx;
-  ctx.save();ctx.beginPath();ctx.rect(0,0,mw,ch);ctx.clip();
 
   // graticule
   ctx.lineWidth=1;ctx.strokeStyle=T.grid;ctx.beginPath();
@@ -401,10 +385,6 @@ function draw(){
   }else if(view==='sun'){
     ctx.fillStyle=T.plain;if(show.n)ctx.fill(pathN,'evenodd');if(show.s)ctx.fill(pathS,'evenodd');
     ctx.imageSmoothingEnabled=true;ctx.drawImage(nightLayer(),0,0,W,H);
-  }else if(view==='land'){
-    if(show.n){ctx.fillStyle=T.shN;ctx.fill(pathN,'evenodd');}
-    if(show.s){ctx.fillStyle=T.shS;ctx.fill(pathS,'evenodd');}
-    if(show.n&&show.s){ctx.save();ctx.clip(pathN,'evenodd');ctx.fillStyle=T.shB;ctx.fill(pathS,'evenodd');ctx.restore();}
   }else if(merged){
     // path space: y=0 is the pole, y=H the equator
     const g=ctx.createLinearGradient(0,0,0,H), st=[0,.27,.5,.75,1];
@@ -446,13 +426,13 @@ function draw(){
   ctx.textAlign='left';
   for(let la=0;la<=75;la+=15){const raw=sy(la);if(raw<-2||raw>ch+2)continue;const y=Math.min(ch-9,Math.max(9,raw)),t=la+'°';halo(t,6,y,T.muted,1);placed.push([0,y-8,30,y+8]);}
   ctx.textAlign='right';
-  for(const [la,t] of [[23.44,'Tropics 23.4°'],[66.56,'Polar circles 66.6°']]){const y=sy(la)-8,xr=view==='land'?mw-8:cw-52;if(y<8||y>ch-4)continue;halo(t,xr,y,T.muted,1);placed.push([xr-textW(fSmall,t)-4,y-8,xr+4,y+8]);}
+  for(const [la,t] of [[23.44,'Tropics 23.4°'],[66.56,'Polar circles 66.6°']]){const y=sy(la)-8,xr=cw-52;if(y<8||y>ch-4)continue;halo(t,xr,y,T.muted,1);placed.push([xr-textW(fSmall,t)-4,y-8,xr+4,y+8]);}
   placed.push([cw-54,0,cw,134]); // zoom buttons
   {const t=fmt(sel.lat)+'°', y=sy(sel.lat)-9; if(y>10){ctx.font='600 12px '+T.body;ctx.textAlign='left';halo(t,34,y,T.accent,1);placed.push([30,y-8,34+textW('600 12px '+T.body,t)+4,y+8]);}}
 
   // cities
   const vis=[];
-  for(const c of CITIES){ if(!show[c.hemi])continue; const px=c.wx*s+tx, py=c.wy*s+ty; if(px<-12||px>mw+12||py<-12||py>ch+12)continue; c.px=px;c.py=py;vis.push(c);placed.push([px-5,py-5,px+5,py+5]); }
+  for(const c of CITIES){ if(!show[c.hemi])continue; const px=c.wx*s+tx, py=c.wy*s+ty; if(px<-12||px>cw+12||py<-12||py>ch+12)continue; c.px=px;c.py=py;vis.push(c);placed.push([px-5,py-5,px+5,py+5]); }
   const drawDot=(c,strong)=>{
     const r=(c.rank===1?3.6:c.rank===2?3.1:2.7)+(strong?1.2:0);
     ctx.globalAlpha=strong?1:.5;
@@ -472,7 +452,7 @@ function draw(){
     const opts=[[c.px+g,c.py-h/2],[c.px-g-w,c.py-h/2],[c.px-w/2,c.py-g-h],[c.px-w/2,c.py+g],[c.px+g-2,c.py-g-h+3],[c.px+g-2,c.py+g-3]];
     for(const [x,y] of opts){
       const r=[x-3,y-1,x+w+3,y+h+1];
-      if(!force&&(r[0]<0||r[2]>mw||r[1]<0||r[3]>ch||hit(r)))continue;
+      if(!force&&(r[0]<0||r[2]>cw||r[1]<0||r[3]>ch||hit(r)))continue;
       ctx.font=font;ctx.textAlign='left';ctx.textBaseline='middle';
       halo(c.name,x,y+h/2,dark?'#ffffff':merged?T.ink:c.hemi==='n'?T.nI:T.sI,strong?1:.72);
       placed.push(r);return;
@@ -482,14 +462,6 @@ function draw(){
   for(const c of matches)if(vis.includes(c))label(c,true,false);
   const z=s/minS, maxRank=z<1.6?1:z<3?2:3;
   for(const c of BY_RANK){if(c.rank>maxRank)break;if(c===sel.city||matchSet.has(c)||!vis.includes(c))continue;label(c,false,false);}
-
-  ctx.restore();
-
-  // land-share chart, in its own column to the right of the map
-  if(view==='land'){const b=drawShare(sy,shareRect(sy));
-    const yl=southUp?Math.max(12,b[1]+12):Math.min(ch-12,b[3]-12), yk=southUp?yl+14:yl-14;
-    ctx.font='600 11px '+T.body;ctx.textAlign='right';halo('North',b[4]-4,yl,T.ink,1);ctx.textAlign='left';halo('South',b[4]+4,yl,T.ink,1);
-    ctx.font=fSmall;ctx.textAlign='center';halo('100%',b[4]-b[5],yk,T.muted,1);halo('0',b[4],yk,T.muted,1);halo('100%',b[4]+b[5],yk,T.muted,1);}
 }
 
 function drawSun(sx,sy){
@@ -512,30 +484,6 @@ function drawSun(sx,sy){
   for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.moveTo(x+Math.cos(a)*10,y+Math.sin(a)*10);ctx.lineTo(x+Math.cos(a)*14,y+Math.sin(a)*14);}
   ctx.stroke();ctx.restore();
 }
-function shareRect(sy){
-  const half=shareHalf(cw), xc=mw+20+half, top=sy(90), bot=sy(0), y0=Math.max(0,Math.min(top,bot)), y1=Math.min(ch,Math.max(top,bot));
-  return [mw,y0,xc+half+8,y1,xc,half];
-}
-function drawShare(sy,r){
-  // mirrored profile: North's share of land to the left of the axis, South's to the right
-  const [,y0,,y1,xc,half]=r;
-  ctx.save();ctx.fillStyle=T.surface;ctx.fillRect(mw,0,cw-mw,ch);
-  ctx.strokeStyle=T.line;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Math.round(r[0])+.5,y0);ctx.lineTo(Math.round(r[0])+.5,y1);ctx.stroke();
-  ctx.strokeStyle=T.line;ctx.lineWidth=1;ctx.beginPath();
-  for(const f of [-1,-.5,.5,1]){const x=Math.round(xc+f*half)+.5;ctx.moveTo(x,y0);ctx.lineTo(x,y1);}ctx.stroke();
-  const area=(h,dir,col)=>{ctx.beginPath();ctx.moveTo(xc,sy(0));
-    for(let b=0;b<90;b++){const x=xc+dir*SHARE[h][b]*half;ctx.lineTo(x,sy(b));ctx.lineTo(x,sy(b+1));}
-    ctx.lineTo(xc,sy(90));ctx.closePath();ctx.fillStyle=col;ctx.fill();};
-  if(show.n)area('n',-1,T.shN);
-  if(show.s)area('s',1,T.shS);
-  ctx.strokeStyle=T.ink;ctx.globalAlpha=.6;ctx.beginPath();ctx.moveTo(Math.round(xc)+.5,y0);ctx.lineTo(Math.round(xc)+.5,y1);ctx.stroke();ctx.globalAlpha=1;
-  // the chosen latitude band, carried across the chart
-  {const b1=sy(Math.min(90,sel.lat+tol)), b2=sy(Math.max(0,sel.lat-tol)), yc=Math.round(sy(sel.lat))+.5;
-   ctx.fillStyle=T.band;ctx.fillRect(r[0],Math.min(b1,b2),r[2]-r[0],Math.abs(b2-b1));
-   ctx.strokeStyle=T.accent;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(r[0],yc);ctx.lineTo(r[2],yc);ctx.stroke();}
-  ctx.restore();
-  return r;
-}
 
 function compute(){
   matches=CITIES.filter(c=>c!==sel.city&&Math.abs(c.alat-sel.lat)<=tol+1e-9).sort((a,b)=>Math.abs(a.alat-sel.lat)-Math.abs(b.alat-sel.lat));
@@ -552,9 +500,6 @@ function renderExtra(){
   const c=sel.city, L=sel.lat, el=$('sel-extra'); el.textContent='';
   if(view==='sun'){
     el.textContent=fmtDoy(doy)+': daylight at '+fmt(L)+'° North is '+fmtH(dayLen(L))+', at '+fmt(L)+'° South '+fmtH(dayLen(-L))+'.';
-  }else if(view==='land'){
-    const b=Math.min(89,Math.floor(L));
-    el.textContent='Land between '+b+'° and '+(b+1)+'°: '+Math.round(SHARE.n[b]*100)+'% in the North, '+Math.round(SHARE.s[b]*100)+'% in the South.';
   }else if(c&&view==='koppen'){
     const k=cityClim(c)[0];if(k){const sw=document.createElement('span');sw.className='kp';sw.style.background=CLIM.pal[k];el.append('Climate:',sw,k+', '+kName(k));}
   }else if(c&&view==='temp'){
@@ -585,7 +530,7 @@ function select(c,center){sel={city:c,lat:c.alat};compute();renderPanel();if(cen
 function probe(lat){sel={city:null,lat:Math.round(lat*10)/10};compute();renderPanel();draw();}
 
 // pointer: drag, pinch, click
-function cityAt(x,y,rad){if(x>mw)return null;let best=null,bd=rad*rad;for(const c of CITIES){if(!show[c.hemi])continue;const dx=c.wx*s+tx-x,dy=c.wy*s+ty-y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=c;}}return best;}
+function cityAt(x,y,rad){let best=null,bd=rad*rad;for(const c of CITIES){if(!show[c.hemi])continue;const dx=c.wx*s+tx-x,dy=c.wy*s+ty-y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=c;}}return best;}
 const ptrs=new Map();let drag=null;
 const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
 cv.addEventListener('pointerdown',e=>{
@@ -631,25 +576,32 @@ cv.addEventListener('dblclick',e=>{const p=pos(e);zoomAt(p.x,p.y,s*1.8);});
 cv.addEventListener('keydown',e=>{
   const k=e.key;let used=true;
   if(k==='ArrowLeft')tx+=60;else if(k==='ArrowRight')tx-=60;else if(k==='ArrowUp')ty+=40;else if(k==='ArrowDown')ty-=40;
-  else if(k==='+'||k==='='){zoomAt(mw/2,ch/2,s*1.4);return e.preventDefault();}
-  else if(k==='-'){zoomAt(mw/2,ch/2,s/1.4);return e.preventDefault();}
+  else if(k==='+'||k==='='){zoomAt(cw/2,ch/2,s*1.4);return e.preventDefault();}
+  else if(k==='-'){zoomAt(cw/2,ch/2,s/1.4);return e.preventDefault();}
   else if(k==='0'){s=minS;}else used=false;
   if(used){e.preventDefault();clampView();draw();}
 });
-$('zin').addEventListener('click',()=>zoomAt(mw/2,ch/2,s*1.6));
-$('zout').addEventListener('click',()=>zoomAt(mw/2,ch/2,s/1.6));
+$('zin').addEventListener('click',()=>zoomAt(cw/2,ch/2,s*1.6));
+$('zout').addEventListener('click',()=>zoomAt(cw/2,ch/2,s/1.6));
 $('zfit').addEventListener('click',()=>{s=minS;clampView();draw();});
 
 for(const h of ['n','s'])$('layer-'+h).addEventListener('click',e=>{show[h]=!show[h];e.currentTarget.setAttribute('aria-pressed',String(show[h]));draw();});
-const VINTRO={"heat": " Both hemispheres are merged into one surface, coloured from hot at the equator to cool at the pole.", "terrain": " Both hemispheres are merged into one satellite picture, so you can compare deserts, forests and ice at the same latitude.", "koppen": " Land is coloured by Köppen climate zone, so you can see where the same latitude gives a different climate.", "temp": " Colours show the yearly average air temperature from a climate model, over land and sea.", "night": " Lights at night show where people live at each latitude.", "sun": " Pick a date and time to see where it is day or night, and how long the day is at each latitude in each hemisphere.", "land": " Colours show whose land is where; the bars compare how much of each latitude band is land.", "over": ""};
+const VINTRO={"heat": " Both hemispheres are merged into one surface, coloured from hot at the equator to cool at the pole.", "terrain": " Both hemispheres are merged into one satellite picture, so you can compare deserts, forests and ice at the same latitude.", "koppen": " Land is coloured by Köppen climate zone, so you can see where the same latitude gives a different climate.", "temp": " Colours show the yearly average air temperature from a climate model, over land and sea.", "night": " Lights at night show where people live at each latitude.", "sun": " Pick a date and time to see where it is day or night, and how long the day is at each latitude in each hemisphere.", "over": ""};
 const INTRO={s:'The Northern Hemisphere is flipped onto the Southern: equator at the top, South Pole at the bottom.',n:'The Southern Hemisphere is flipped onto the Northern: equator at the bottom, North Pole at the top.'};
+const introText=(v,up)=>(up?INTRO.s:INTRO.n)+(VINTRO[v]||'')+' Cities at the same height on the map are the same distance from the equator.';
+// Reserve room for the longest intro, so the map sits at the same height in every view.
+function fitIntro(){
+  const p=$('intro'), now=p.textContent; let m=0; p.style.minHeight='';
+  for(const v in VINTRO)for(const up of [true,false]){p.textContent=introText(v,up);m=Math.max(m,p.getBoundingClientRect().height);}
+  p.textContent=now; p.style.minHeight=Math.ceil(m)+'px';
+}
 function setUp(v){
   if(v!==southUp){cancelAnimationFrame(anim);southUp=v;for(const c of CITIES)c.wy=yOf(c.lat);ty=ch-H*s-ty;clampView();}
   $('up-s').setAttribute('aria-pressed',String(southUp));$('up-n').setAttribute('aria-pressed',String(!southUp));
-  $('intro').textContent=(southUp?INTRO.s:INTRO.n)+(VINTRO[view]||'')+' Cities at the same height on the map are the same distance from the equator.';
+  $('intro').textContent=introText(view,southUp);
   draw();
 }
-const LEGEND={"heat": "<b>Distance from the equator</b><div class=\"bar heat\"></div><div class=\"ends\"><span>0° equator</span><span>45°</span><span>90° pole</span></div>", "terrain": "<b>Land surface, both hemispheres merged</b><div class=\"sw\"><i style=\"background:#2f5a24\"></i>forest<i style=\"background:#8a8a4a\"></i>grass, scrub<i style=\"background:#d2b48a\"></i>desert<i style=\"background:#eef1f4\"></i>ice<i style=\"background:#0b1d4a\"></i>ocean</div><div class=\"src\">Imagery: NASA Blue Marble</div>", "koppen": "<b>Köppen climate zones</b><div class=\"sw\"><i style=\"background:#21773a\"></i>tropical<i style=\"background:#e3b56a\"></i>dry<i style=\"background:#a3c050\"></i>temperate<i style=\"background:#8a68a6\"></i>continental<i style=\"background:#aab0b5\"></i>polar</div><div class=\"src\">Stripes: both hemispheres have land there. Data: Kottek et al. 2006, Rubel et al. 2017 (1986–2010)</div>", "temp": "<b>Annual mean air temperature</b><div class=\"bar\" id=\"tbar\"></div><div class=\"ends\"><span>−40 °C</span><span>0</span><span>16</span><span>31 °C</span></div><div class=\"src\">Simulated, not measured: Met Office HadGEM2 model, pre-industrial climate.<br>Stripes: both hemispheres have land there.</div>", "night": "<b>Lights at night</b><div class=\"src\" style=\"font-size:11.5px;margin:0\">City lights from both hemispheres; where they overlap, the brighter one shows.</div><div class=\"src\">Imagery: NASA Earth at Night</div>", "sun": "<b>Day and night</b><div class=\"sw\"><span class=\"ln\"></span>day/night line, North<span class=\"ln d\"></span>South</div><div class=\"src\">Light shading: night in one hemisphere. Darker: night in both.</div>", "land": "<b>Land at each latitude</b><div class=\"sw\"><i style=\"background:var(--share-n)\"></i>North only<i style=\"background:var(--share-s)\"></i>South only<i style=\"background:var(--share-both)\"></i>both</div><div class=\"src\">Chart on the right: share of each 1° band that is land, North to the left, South to the right.</div>", "over": ""};
+const LEGEND={"heat": "<b>Distance from the equator</b><div class=\"bar heat\"></div><div class=\"ends\"><span>0° equator</span><span>45°</span><span>90° pole</span></div>", "terrain": "<b>Land surface, both hemispheres merged</b><div class=\"sw\"><i style=\"background:#2f5a24\"></i>forest<i style=\"background:#8a8a4a\"></i>grass, scrub<i style=\"background:#d2b48a\"></i>desert<i style=\"background:#eef1f4\"></i>ice<i style=\"background:#0b1d4a\"></i>ocean</div><div class=\"src\">Imagery: NASA Blue Marble</div>", "koppen": "<b>Köppen climate zones</b><div class=\"sw\"><i style=\"background:#21773a\"></i>tropical<i style=\"background:#e3b56a\"></i>dry<i style=\"background:#a3c050\"></i>temperate<i style=\"background:#8a68a6\"></i>continental<i style=\"background:#aab0b5\"></i>polar</div><div class=\"src\">Stripes: both hemispheres have land there. Data: Kottek et al. 2006, Rubel et al. 2017 (1986–2010)</div>", "temp": "<b>Annual mean air temperature</b><div class=\"bar\" id=\"tbar\"></div><div class=\"ends\"><span>−40 °C</span><span>0</span><span>16</span><span>31 °C</span></div><div class=\"src\">Simulated, not measured: Met Office HadGEM2 model, pre-industrial climate.<br>Stripes: both hemispheres have land there.</div>", "night": "<b>Lights at night</b><div class=\"src\" style=\"font-size:11.5px;margin:0\">City lights from both hemispheres; where they overlap, the brighter one shows.</div><div class=\"src\">Imagery: NASA Earth at Night</div>", "sun": "<b>Day and night</b><div class=\"sw\"><span class=\"ln\"></span>day/night line, North<span class=\"ln d\"></span>South</div><div class=\"src\">Light shading: night in one hemisphere. Darker: night in both.</div>", "over": ""};
 const TSTOPS=[[-40,'#2a1b3d'],[-25,'#4f3f86'],[-10,'#7d8fbf'],[0,'#c9dbd4'],[8,'#e9e6a8'],[16,'#f4c85a'],[22,'#ee8f35'],[27,'#cc4a24'],[31,'#7e1d1d']];
 function setView(v){
   view=v;merged=v!=='over';
@@ -657,7 +609,7 @@ function setView(v){
   const lg=$('legend');lg.innerHTML=LEGEND[v]||'';lg.classList.toggle('on',!!LEGEND[v]);
   if(v==='temp')$('tbar').style.background='linear-gradient(90deg,'+TSTOPS.map(([t,c])=>c+' '+((t+40)/71*100).toFixed(1)+'%').join(',')+')';
   $('sunctl').hidden=v!=='sun'; if(v!=='sun')stopPlay();
-  resize();syncSun();renderPanel();setUp(southUp);
+  syncSun();renderPanel();setUp(southUp);
 }
 for(const b of $('views').querySelectorAll('button'))b.addEventListener('click',()=>setView(b.dataset.v));
 function syncSun(){
@@ -692,11 +644,11 @@ $('q').addEventListener('change',e=>search(e.target.value,true));
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search(e.target.value,true);}});
 
 readTheme();compute();renderPanel();setView('heat');syncSun();
-new ResizeObserver(resize).observe(map);resize();
+new ResizeObserver(()=>{resize();fitIntro();}).observe(map);resize();fitIntro();
 const retheme=()=>{readTheme();draw();};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme);
 new MutationObserver(retheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{wCache.clear();draw();});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{wCache.clear();fitIntro();draw();});
 })();
 </script>
 </body>

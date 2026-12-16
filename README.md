@@ -12,7 +12,6 @@ An interactive map that lays the Northern and Southern hemispheres on top of eac
   - **Temperature**: annual mean air temperature, over land and sea, also striped where land overlaps.
   - **Lights at night**: city lights from both hemispheres (the brighter one wins where they overlap).
   - **Day & night**: pick a date and UTC time (or play the year) to see the day/night line in each hemisphere, where the sun is overhead, and the day length at the chosen latitude, north and south.
-  - **Land share**: whose land is where, plus a mirrored chart of how much of each 1° band is land in each hemisphere.
   - **Overlaid**: the original two translucent colours (blue North, pink South).
 - Choose which hemisphere is drawn the right way up (South by default); the other one is flipped onto it.
 - Show or hide each hemisphere, search by city name, zoom and drag.
