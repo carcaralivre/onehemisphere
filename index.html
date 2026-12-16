@@ -444,10 +444,7 @@ function draw(){
   ctx.textAlign='right';
   for(const [la,t] of [[23.44,'Tropics 23.4°'],[66.56,'Polar circles 66.6°']]){const y=sy(la)-8;if(y<8||y>ch-4)continue;halo(t,cw-52,y,T.muted,1);placed.push([cw-52-textW(fSmall,t)-4,y-8,cw-48,y+8]);}
   placed.push([cw-54,0,cw,134]); // zoom buttons
-  if(view==='land'){const b=drawShare(sy);placed.push(b.slice(0,4));
-    const yl=southUp?Math.max(12,b[1]+12):Math.min(ch-12,b[3]-12), yk=southUp?yl+14:yl-14;
-    ctx.font='600 11px '+T.body;ctx.textAlign='right';halo('North',b[4]-4,yl,T.ink,1);ctx.textAlign='left';halo('South',b[4]+4,yl,T.ink,1);
-    ctx.font=fSmall;ctx.textAlign='center';halo('100%',b[4]-b[5],yk,T.muted,1);halo('0',b[4],yk,T.muted,1);halo('100%',b[4]+b[5],yk,T.muted,1);}
+  const shareBox=view==='land'?shareRect(sy):null; if(shareBox)placed.push([shareBox[0],shareBox[1],cw,shareBox[3]]);
   {const t=fmt(sel.lat)+'°', y=sy(sel.lat)-9; if(y>10){ctx.font='600 12px '+T.body;ctx.textAlign='left';halo(t,34,y,T.accent,1);placed.push([30,y-8,34+textW('600 12px '+T.body,t)+4,y+8]);}}
 
   // cities
@@ -482,6 +479,12 @@ function draw(){
   for(const c of matches)if(vis.includes(c))label(c,true,false);
   const z=s/minS, maxRank=z<1.6?1:z<3?2:3;
   for(const c of BY_RANK){if(c.rank>maxRank)break;if(c===sel.city||matchSet.has(c)||!vis.includes(c))continue;label(c,false,false);}
+
+  // land-share chart last, on its own opaque panel, so no city marker or map edge shows through it
+  if(shareBox){const b=drawShare(sy,shareBox);
+    const yl=southUp?Math.max(12,b[1]+12):Math.min(ch-12,b[3]-12), yk=southUp?yl+14:yl-14;
+    ctx.font='600 11px '+T.body;ctx.textAlign='right';halo('North',b[4]-4,yl,T.ink,1);ctx.textAlign='left';halo('South',b[4]+4,yl,T.ink,1);
+    ctx.font=fSmall;ctx.textAlign='center';halo('100%',b[4]-b[5],yk,T.muted,1);halo('0',b[4],yk,T.muted,1);halo('100%',b[4]+b[5],yk,T.muted,1);}
 }
 
 function drawSun(sx,sy){
@@ -504,10 +507,16 @@ function drawSun(sx,sy){
   for(let i=0;i<8;i++){const a=i*Math.PI/4;ctx.moveTo(x+Math.cos(a)*10,y+Math.sin(a)*10);ctx.lineTo(x+Math.cos(a)*14,y+Math.sin(a)*14);}
   ctx.stroke();ctx.restore();
 }
-function drawShare(sy){
-  // mirrored profile: North's share of land to the left of the axis, South's to the right
+function shareRect(sy){
   const half=70, xc=cw-60-half-4, top=sy(90), bot=sy(0), y0=Math.max(0,Math.min(top,bot)), y1=Math.min(ch,Math.max(top,bot));
-  ctx.save();ctx.fillStyle=T.surface;ctx.fillRect(xc-half-8,y0,2*half+16,y1-y0);
+  return [xc-half-8,y0,xc+half+8,y1,xc,half];
+}
+function drawShare(sy,r){
+  // mirrored profile: North's share of land to the left of the axis, South's to the right
+  const [,y0,,y1,xc,half]=r;
+  // panel runs to the canvas edge so the map does not peek out between the chart and the zoom buttons
+  ctx.save();ctx.fillStyle=T.surface;ctx.fillRect(r[0],y0,cw-r[0],y1-y0);
+  ctx.strokeStyle=T.line;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Math.round(r[0])+.5,y0);ctx.lineTo(Math.round(r[0])+.5,y1);ctx.stroke();
   ctx.strokeStyle=T.line;ctx.lineWidth=1;ctx.beginPath();
   for(const f of [-1,-.5,.5,1]){const x=Math.round(xc+f*half)+.5;ctx.moveTo(x,y0);ctx.lineTo(x,y1);}ctx.stroke();
   const area=(h,dir,col)=>{ctx.beginPath();ctx.moveTo(xc,sy(0));
@@ -516,8 +525,12 @@ function drawShare(sy){
   if(show.n)area('n',-1,T.shN);
   if(show.s)area('s',1,T.shS);
   ctx.strokeStyle=T.ink;ctx.globalAlpha=.6;ctx.beginPath();ctx.moveTo(Math.round(xc)+.5,y0);ctx.lineTo(Math.round(xc)+.5,y1);ctx.stroke();ctx.globalAlpha=1;
+  // the chosen latitude band, carried across the chart
+  {const b1=sy(Math.min(90,sel.lat+tol)), b2=sy(Math.max(0,sel.lat-tol)), yc=Math.round(sy(sel.lat))+.5;
+   ctx.fillStyle=T.band;ctx.fillRect(r[0],Math.min(b1,b2),r[2]-r[0],Math.abs(b2-b1));
+   ctx.strokeStyle=T.accent;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(r[0],yc);ctx.lineTo(r[2],yc);ctx.stroke();}
   ctx.restore();
-  return [xc-half-8,y0,xc+half+8,y1,xc,half];
+  return r;
 }
 
 function compute(){
