@@ -1,8 +1,8 @@
-# onehemisphere
+# onemisphere
 
 An interactive map that lays the Northern and Southern hemispheres on top of each other, one flipped across the equator, so cities at the same latitude line up at the same height.
 
-**Live page:** https://carcaralivre.github.io/onehemisphere/
+**Live page:** https://carcaralivre.github.io/onemisphere/
 
 - Click a city, or any point on the map, to see the cities in both hemispheres within a chosen tolerance of that latitude, with the difference in degrees and kilometres.
 - Views, chosen with the buttons above the map:
