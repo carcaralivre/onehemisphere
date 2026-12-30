@@ -28,3 +28,7 @@ Data in `img/`:
 - `temperature.png`: annual mean air temperature at 1.5 m from the Met Office HadGEM2 climate model, pre-industrial control run (Iris sample data, Open Government Licence). It is a simulation, not observations, so expect differences of a degree or two from today's measured values.
 
 The day/night line uses a simple solar model (no equation of time), accurate to a few minutes.
+
+## License
+
+The code is under the [MIT License](LICENSE). The images and data in `img/` and the coastlines keep the terms of their own sources, listed above.
